@@ -2,7 +2,6 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from dotenv import load_dotenv
 from icalendar import Calendar, Event
-from listmonk.models import Campaign
 from pathlib import Path
 from urllib.request import urlopen
 from zoneinfo import ZoneInfo
