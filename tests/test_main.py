@@ -261,3 +261,57 @@ def test_parse_exam_reexam_without_location():
     assert exam is not None
     assert exam.course == "HARA28"
     assert exam.kind == "omtentamen"
+
+
+def fake_run_environment(monkeypatch, exams, failed_feeds):
+    """Replace Listmonk and feed fetching so run() can be tested offline."""
+    start_campaign = Mock()
+    monkeypatch.setattr(main.listmonk, "set_url_base", Mock())
+    monkeypatch.setattr(main.listmonk, "login", Mock(return_value=True))
+    monkeypatch.setattr(
+        main.listmonk, "lists", Mock(return_value=[SimpleNamespace(name="SYSB23", id=7)])
+    )
+    monkeypatch.setattr(main.listmonk, "campaigns", Mock(return_value=[]))
+    monkeypatch.setattr(
+        main.listmonk,
+        "create_campaign",
+        Mock(side_effect=lambda **kwargs: SimpleNamespace(id=1, name=kwargs["name"])),
+    )
+    monkeypatch.setattr(main.listmonk, "start_campaign", start_campaign)
+    monkeypatch.setattr(main, "load_configured_feeds", Mock(return_value=[]))
+    monkeypatch.setattr(main, "fetch_all_exams", Mock(return_value=(exams, failed_feeds)))
+    return start_campaign
+
+
+def exam_opening_today():
+    """An exam whose registration opens today (three weeks before the exam)."""
+    return main.Exam(
+        course="SYSB23",
+        module="Module A",
+        kind="tentamen",
+        start=datetime.now(main.TZ) + timedelta(weeks=3),
+    )
+
+
+def test_run_succeeds_when_all_feeds_work(monkeypatch):
+    start_campaign = fake_run_environment(monkeypatch, [exam_opening_today()], [])
+
+    assert main.run() == "1 exams, 1 campaigns started"
+    start_campaign.assert_called_once_with(1)
+
+
+def test_run_sends_reminders_then_fails_when_a_feed_failed(monkeypatch):
+    start_campaign = fake_run_environment(monkeypatch, [exam_opening_today()], ["broken"])
+
+    with pytest.raises(RuntimeError, match="these feeds failed: broken"):
+        main.run()
+
+    # The working feed's reminder is still sent before the run fails.
+    start_campaign.assert_called_once_with(1)
+
+
+def test_run_names_failed_feeds_when_no_exams_were_parsed(monkeypatch):
+    fake_run_environment(monkeypatch, [], ["first", "second"])
+
+    with pytest.raises(RuntimeError, match="failed feeds: first, second"):
+        main.run()
