@@ -150,8 +150,6 @@ def parse_exam(ev: Event) -> Exam | None:
     location = str(ev.get("LOCATION", ""))
 
     start = ev.decoded("DTSTART")
-    if not isinstance(start, datetime):
-        return None
 
     # Ignore all-day events.
     if not isinstance(start, datetime):
