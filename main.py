@@ -374,7 +374,9 @@ def run() -> str:
     exams, failed_feeds = fetch_all_exams(feeds)
 
     if not exams:
-        raise RuntimeError("No exams parsed from the feed. Has the format changed?")
+        if failed_feeds:
+            raise RuntimeError(f"No exams parsed; failed feeds: {', '.join(failed_feeds)}")
+        raise RuntimeError("No exams parsed from any feed. Has the format changed?")
     upcoming = [e for e in exams if e.start > today]
     log.info("Feed: %d exams, %d upcoming", len(exams), len(upcoming))
 
@@ -403,7 +405,12 @@ def run() -> str:
             started += 1
             log.info("Started campaign %s (id=%d, list=%d)", campaign.name, campaign.id, list_id)
 
-    return f"{len(exams)} exams, {started} campaigns started"
+    summary = f"{len(exams)} exams, {started} campaigns started"
+    # Reminders from the working feeds have been sent above; now make the
+    # failure visible (non-zero exit and /fail ping in main()).
+    if failed_feeds:
+        raise RuntimeError(f"{summary}, but these feeds failed: {', '.join(failed_feeds)}")
+    return summary
 
 def main() -> None:
     setup_logging(datetime.now(TZ))
