@@ -287,40 +287,30 @@ def registration_window(start, open_weeks=3, midway=2, close_weeks=1):
 
 def build_email(kind, exam, closes) -> tuple[str, str]:
     """Build the subject and HTML body for one of the registration stages."""
+    exam_name = f"{html.escape(exam.course)}: {html.escape(exam.module)}"
+    last_day = f"Sista anmälningsdag är: <strong>{swedish_date(closes)}</strong>."
+
+    # Only the subject and the first paragraph differ between the stages.
     if kind == "opens":
         subject = f"Anmälan öppen för tentamen i {exam.module}"
-        body = f"""
-    <p>Från och med idag kan du anmäla dig till tentamen i {html.escape(exam.course)}: {html.escape(exam.module)}.
-    Sista anmälningsdag är: <strong>{swedish_date(closes)}</strong>.</p>
-    <p>Anmäl dig i <a href="{LADOK_URL}">Ladok</a></p>
-    <p>Vill du kika på koden eller hjälpa till att utveckla scriptet?
-    <a href="{GITHUB_URL}">GitHub</a></p>
-    <p>OBS: Alla datum är uträknade, dubbelkolla Ladok för korrekta uppgifter.</p>
-    """
-        return subject, body
-    
+        intro = f"Från och med idag kan du anmäla dig till tentamen i {exam_name}.\n{last_day}"
     elif kind == "midway":
         subject = f"Anmälan för tentamen i {exam.module} stänger om en vecka"
-        body=f"""
-<p>Anmälan till tentamen i {html.escape(exam.course)}: {html.escape(exam.module)} stänger om en vecka.
-Sista anmälningsdag är: <strong>{swedish_date(closes)}</strong>.</p>
+        intro = f"Anmälan till tentamen i {exam_name} stänger om en vecka.\n{last_day}"
+    elif kind == "closes":
+        subject = f"Anmälan för tentamen i {exam.module} stänger idag"
+        intro = f"Idag stänger anmälan för tentamen i {exam_name}, glöm inte att anmäla dig."
+    else:
+        raise ValueError(f"Unknown reminder kind: {kind}")
+
+    body = f"""
+<p>{intro}</p>
 <p>Anmäl dig i <a href="{LADOK_URL}">Ladok</a></p>
 <p>Vill du kika på koden eller hjälpa till att utveckla scriptet?
 <a href="{GITHUB_URL}">GitHub</a></p>
 <p>OBS: Alla datum är uträknade, dubbelkolla Ladok för korrekta uppgifter.</p>
 """
-        return subject, body
-    
-    elif kind == "closes":
-        subject = f"Anmälan för tentamen i {exam.module} stänger idag"
-        body=f"""
-<p>Idag stänger anmälan för tentamen i {html.escape(exam.course)}: {html.escape(exam.module)}, glöm inte att anmäla dig.</p>
-<p>Anmäl dig i <a href="{LADOK_URL}">Ladok</a></p>
-<p>Vill du kika på koden eller hjälpa till att utveckla scriptet?
-<a href="{GITHUB_URL}">GitHub</a></p>
-<p>OBS: Alla datum är uträknade, dubbelkolla Ladok för korrekta uppgifter.</p>
-"""        
-        return subject, body
+    return subject, body
 
 def send_reminder(kind, exam, list_id, existing_names, closes):
     """Create a campaign unless this exact reminder was already scheduled."""
